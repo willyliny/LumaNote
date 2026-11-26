@@ -450,6 +450,34 @@ async function runWheel(browser) {
       check('pressing/dragging the sprite never opens the wheel', (await pg.locator('.wheel').count()) === 0);
       await pg.mouse.up();
       await pg.mouse.move(2, 2);
+      await pg.waitForTimeout(500);
+
+      // regression: with the wheel ALREADY open, press-and-move must close it, keep it closed while
+      // the button is held, and start the window drag (it used to re-open the wheel and block dragging)
+      await pg.mouse.move(EC, EC);
+      await pg.waitForSelector('.wheel', { state: 'attached', timeout: 3000 });
+      const dragsBefore = await pg.evaluate(() => window.__lumaDragStarts ?? 0);
+      await pg.mouse.down();
+      const reopened = [];
+      for (let i = 1; i <= 12; i++) {
+        await pg.mouse.move(EC + i * 2, EC + i * 2);
+        await pg.waitForTimeout(40);
+        reopened.push(await pg.locator('[data-testid=float-expanded]').getAttribute('data-wheel'));
+      }
+      const logLen = async () => (await pg.evaluate(() => window.__lumaMock.expandedLog.length));
+      check('wheel open + press-and-move: wheel hidden at once and never back while the button is held', (await pg.locator('.wheel').count()) === 0 && reopened.every((x) => x === 'held'), reopened.join(','));
+      const lenHeld = await logLen();
+      check('wheel open + press-and-move: the window is NOT resized while the button is held', (await pg.evaluate(() => window.__lumaMock.expandedLog.at(-1).expanded)) === true);
+      check('wheel open + press-and-move: the window drag starts', (await pg.evaluate(() => window.__lumaDragStarts ?? 0)) === dragsBefore + 1);
+      await pg.mouse.up();
+      await pg.waitForTimeout(300);
+      check('after release the window collapses once', (await logLen()) === lenHeld + 1 && (await pg.evaluate(() => window.__lumaMock.expandedLog.at(-1).expanded)) === false && (await pg.locator('[data-testid=float-expanded]').getAttribute('data-wheel')) === 'closed');
+      await pg.mouse.move(2, 2);
+      await pg.waitForTimeout(400);
+      // and afterwards the wheel still opens normally
+      await pg.mouse.move(EC, EC);
+      check('after such a drag the wheel opens again on hover', await pg.waitForSelector('.wheel', { state: 'attached', timeout: 3000 }).then(() => true).catch(() => false));
+      await pg.mouse.move(2, 2);
       await pg.waitForTimeout(300);
 
       // DnD toggles in place

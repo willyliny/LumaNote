@@ -55,7 +55,12 @@ const reducedMotion = () => {
   }
 };
 
-type Phase = 'closed' | 'opening' | 'open' | 'closing';
+/**
+ * 'held': the sprite was pressed while the wheel was showing. The wheel is hidden at once but the
+ * window stays at its expanded size until the button is released, so the press can turn into a
+ * window drag without the window being resized under the held mouse button.
+ */
+type Phase = 'closed' | 'opening' | 'open' | 'closing' | 'held';
 
 /**
  * Hover-to-open logic. Order matters: set_floating_expanded(true) is awaited BEFORE the wheel is
@@ -103,9 +108,10 @@ function useWheel() {
     window.clearTimeout(collapseTimer.current);
     collapseTimer.current = window.setTimeout(
       () => {
+        collapseTimer.current = undefined;
         void expand(false).then(() => set('closed'));
       },
-      reducedMotion() ? 0 : immediate ? 100 : CLOSE_ANIM_MS,
+      reducedMotion() || immediate ? 0 : CLOSE_ANIM_MS, // a press must free the window for dragging at once
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -127,12 +133,20 @@ function useWheel() {
   /** pointer entered the sprite or a wheel item */
   const enter = (e?: PointerEvent) => {
     // a native window drag swallows the pointerup, so clear a stale press once no button is down
-    if (e && e.buttons === 0) pressed.current = false;
+    if (e && e.buttons === 0) {
+      pressed.current = false;
+      settleHeld(); // a native drag swallows pointerup: the first button-less move ends the hold
+    }
+    // While the button is held the user is clicking or dragging the sprite. Pointer moves during
+    // that press must not keep or bring back the wheel: re-opening it here is what used to block
+    // dragging whenever the wheel had already appeared.
+    if (pressed.current || (e && e.buttons !== 0)) return;
     window.clearTimeout(closeTimer.current);
     closeTimer.current = undefined;
     const p = phaseRef.current;
-    if (p === 'closing') {
+    if (p === 'closing' && collapseTimer.current !== undefined) {
       window.clearTimeout(collapseTimer.current);
+      collapseTimer.current = undefined;
       set('open');
       return;
     }
@@ -153,13 +167,27 @@ function useWheel() {
     }
   };
 
+  /** after a press that began with the wheel showing: shrink the window back once the button is up */
+  const settleHeld = () => {
+    if (phaseRef.current !== 'held') return;
+    set('closing');
+    void expand(false).then(() => set('closed'));
+  };
+
   /** a press on the sprite may become a window drag: never open, and shut an open wheel at once */
   const press = () => {
     pressed.current = true;
     clearAll();
-    close(true);
+    const p = phaseRef.current;
+    if (p === 'open' || p === 'closing') {
+      window.clearTimeout(collapseTimer.current);
+      set('held'); // hide the wheel now, collapse the window only after release
+    } else if (p === 'opening') {
+      cancelOpening.current = true; // the pending open collapses the window when it resolves
+    }
     const up = () => {
       pressed.current = false;
+      settleHeld();
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
     };
@@ -172,11 +200,20 @@ function useWheel() {
       if (e.key === 'Escape') close(true);
     };
     const onBlur = () => close(true);
+    // anywhere in the window: the first pointer event without a button after a drag ends the hold
+    const onAnyMove = (e: globalThis.PointerEvent) => {
+      if (e.buttons === 0 && phaseRef.current === 'held') {
+        pressed.current = false;
+        settleHeld();
+      }
+    };
     window.addEventListener('keydown', onKey);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('pointermove', onAnyMove);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pointermove', onAnyMove);
       clearAll();
       if (phaseRef.current !== 'closed') void ipc.invoke('set_floating_expanded', { expanded: false });
     };
@@ -213,9 +250,14 @@ export function FloatingApp() {
       return;
     }
     if (Math.hypot(e.screenX - o.x, e.screenY - o.y) < DRAG_THRESHOLD_PX) return;
-    if (wheel.phaseRef.current !== 'closed') return; // wait until the window is back to its small size
+    // 'held' = the window is still expanded with the wheel hidden: drag it as it is. Only a window
+    // that is in the middle of growing or shrinking is left alone for a moment.
+    const ph = wheel.phaseRef.current;
+    if (ph !== 'closed' && ph !== 'held') return;
     dragOrigin.current = null;
     dragged.current = true;
+    // observable by UI tests: the native drag itself only exists inside the desktop shell
+    (window as unknown as { __lumaDragStarts?: number }).__lumaDragStarts = ((window as unknown as { __lumaDragStarts?: number }).__lumaDragStarts ?? 0) + 1;
     void startWindowDrag().catch((err) => console.error('startDragging failed', err));
   };
 
