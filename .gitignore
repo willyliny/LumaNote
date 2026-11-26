@@ -6,3 +6,6 @@ _sync.tar.gz
 _handoff/
 docs/design/.tools/
 *.log
+# high-resolution design sources stay on the designer machine, not in the repo
+docs/design/**/masters/
+docs/design/skins/finley/concept/*.png

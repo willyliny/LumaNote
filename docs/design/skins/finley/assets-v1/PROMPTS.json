@@ -1,0 +1,79 @@
+{
+  "tool": "built-in image_gen",
+  "references": [
+    "../concept/local-states-v1.png",
+    "../concept/cloud-states-v1.png"
+  ],
+  "prompts": [
+    {
+      "mode": "local",
+      "state": "idle",
+      "prompt": "Extract and faithfully recreate ONLY the 待命 character from the attached local state board as ONE premium 2.5D desktop sprite. No board, no labels, no text, no background, genuine alpha transparency. Square canvas. Entire bust and props fit inside central 76 percent, with at least 12 percent clear padding on every edge. Same upward pointed teal-and-cream fish, same round eye and round black nostril pores near collar, brown tweed jacket white collar red tie brass tie clip and bronze vintage microphone. Preserve tactile fish scales and tweed shading, baked warm rim light but no background haze or floor shadow. Body center x=45%, top=12%, flat jacket base y=88%; props to right. State: Relaxed awake, microphone upright, no state symbol. Faithfully match reference, no anatomy redesign."
+    },
+    {
+      "mode": "local",
+      "state": "listening",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Brown herringbone tweed jacket, white collar, red satin tie, brass tie clip, bronze vintage microphone, warm lighting. Extract state 聆聽: Awake attentive slight lean, microphone closer, three small sound lines beside microphone. Only ONE character. No redesign."
+    },
+    {
+      "mode": "local",
+      "state": "processing",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Brown herringbone tweed jacket, white collar, red satin tie, brass tie clip, bronze vintage microphone, warm lighting. Extract state 處理中: Focused awake eye, small segmented circular progress symbol beside microphone. Only ONE character. No redesign."
+    },
+    {
+      "mode": "local",
+      "state": "approval",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Brown herringbone tweed jacket, white collar, red satin tie, brass tie clip, bronze vintage microphone, warm lighting. Extract state 等待確認: Awake neutral expectant, open fin displaying small question-mark card. No microphone, no checkmark. Only ONE character. No redesign."
+    },
+    {
+      "mode": "local",
+      "state": "suggestion",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Brown herringbone tweed jacket, white collar, red satin tie, brass tie clip, bronze vintage microphone, warm lighting. Extract state 有建議: Awake friendly bright eye, open raised fin with one small four-point star. No microphone. Only ONE character. No redesign."
+    },
+    {
+      "mode": "local",
+      "state": "paused",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Brown herringbone tweed jacket, white collar, red satin tie, brass tie clip, bronze vintage microphone, warm lighting. Extract state 勿擾／暫停: Eyes OPEN relaxed. Microphone lowered, no waveform, no orbit, small pause symbol. Only ONE character. No redesign."
+    },
+    {
+      "mode": "local",
+      "state": "sleep",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Brown herringbone tweed jacket, white collar, red satin tie, brass tie clip, bronze vintage microphone, warm lighting. Extract state 休眠: Upper eye CLOSED gently. Lower nostril patches MUST remain round black pores not eyelids. Small crescent. Local microphone rests diagonal across jacket; cloud microphone horizontal in silver cradle with one dim cyan point, no waveform or orbit. Only ONE character. No redesign."
+    },
+    {
+      "mode": "cloud",
+      "state": "idle",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Midnight blue and silver futuristic jacket, cyan tie, glass lapels and subtle cyan circuit seams, silver cyan capsule floating microphone, cool lighting. Extract state 待命: Relaxed awake, microphone upright, no state symbol. Only ONE character. No redesign."
+    },
+    {
+      "mode": "cloud",
+      "state": "listening",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Midnight blue and silver futuristic jacket, cyan tie, glass lapels and subtle cyan circuit seams, silver cyan capsule floating microphone, cool lighting. Extract state 聆聽: Awake attentive slight lean, microphone closer, three small sound lines beside microphone. Only ONE character. No redesign."
+    },
+    {
+      "mode": "cloud",
+      "state": "processing",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Midnight blue and silver futuristic jacket, cyan tie, glass lapels and subtle cyan circuit seams, silver cyan capsule floating microphone, cool lighting. Extract state 處理中: Focused awake eye, small segmented circular progress symbol beside microphone. Only ONE character. No redesign."
+    },
+    {
+      "mode": "cloud",
+      "state": "approval",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Midnight blue and silver futuristic jacket, cyan tie, glass lapels and subtle cyan circuit seams, silver cyan capsule floating microphone, cool lighting. Extract state 等待確認: Awake neutral expectant, open fin displaying small question-mark card. No microphone, no checkmark. Only ONE character. No redesign."
+    },
+    {
+      "mode": "cloud",
+      "state": "suggestion",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Midnight blue and silver futuristic jacket, cyan tie, glass lapels and subtle cyan circuit seams, silver cyan capsule floating microphone, cool lighting. Extract state 有建議: Awake friendly bright eye, open raised fin with one small four-point star. No microphone. Only ONE character. No redesign."
+    },
+    {
+      "mode": "cloud",
+      "state": "paused",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Midnight blue and silver futuristic jacket, cyan tie, glass lapels and subtle cyan circuit seams, silver cyan capsule floating microphone, cool lighting. Extract state 勿擾／暫停: Eyes OPEN relaxed. Microphone lowered, no waveform, no orbit, small pause symbol. Only ONE character. No redesign."
+    },
+    {
+      "mode": "cloud",
+      "state": "sleep",
+      "prompt": "Extract and faithfully recreate ONLY the specified character from attached state board as ONE premium 2.5D desktop sprite. Genuine alpha transparency, NO background, text, labels, board, floor or shadow. Square canvas. Entire bust and props inside central 76%, at least 12% clear margins. Same upward pointed teal cream fish head, upper eye, black round nostril pores near collar (NOT extra eyes), same exact materials and costume. Body centered x45%, head top y12%, jacket base y88%, props to right. Preserve tactile fish scales, metallic reflections, rich fabric. Rim light restricted to silhouette, NO diffuse haze. Midnight blue and silver futuristic jacket, cyan tie, glass lapels and subtle cyan circuit seams, silver cyan capsule floating microphone, cool lighting. Extract state 休眠: Upper eye CLOSED gently. Lower nostril patches MUST remain round black pores not eyelids. Small crescent. Local microphone rests diagonal across jacket; cloud microphone horizontal in silver cradle with one dim cyan point, no waveform or orbit. Only ONE character. No redesign."
+    }
+  ]
+}

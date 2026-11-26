@@ -1,0 +1,189 @@
+{
+  "checks": [
+    {
+      "mode": "local",
+      "state": "idle",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        187,
+        145,
+        1035,
+        1104
+      ],
+      "transparentFraction": 0.6183689068982446
+    },
+    {
+      "mode": "local",
+      "state": "listening",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        136,
+        97,
+        1111,
+        1162
+      ],
+      "transparentFraction": 0.5656025121524996
+    },
+    {
+      "mode": "local",
+      "state": "processing",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        143,
+        103,
+        1084,
+        1140
+      ],
+      "transparentFraction": 0.5865243978439647
+    },
+    {
+      "mode": "local",
+      "state": "approval",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        197,
+        159,
+        1107,
+        1131
+      ],
+      "transparentFraction": 0.6219714139633555
+    },
+    {
+      "mode": "local",
+      "state": "suggestion",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        195,
+        113,
+        1114,
+        1115
+      ],
+      "transparentFraction": 0.6088408639403351
+    },
+    {
+      "mode": "local",
+      "state": "paused",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        195,
+        120,
+        1067,
+        1113
+      ],
+      "transparentFraction": 0.6281207949553455
+    },
+    {
+      "mode": "local",
+      "state": "sleep",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        211,
+        118,
+        1033,
+        1123
+      ],
+      "transparentFraction": 0.6155524013746124
+    },
+    {
+      "mode": "cloud",
+      "state": "idle",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        172,
+        131,
+        1130,
+        1097
+      ],
+      "transparentFraction": 0.6175956238283108
+    },
+    {
+      "mode": "cloud",
+      "state": "listening",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        160,
+        135,
+        1108,
+        1125
+      ],
+      "transparentFraction": 0.5959335230929288
+    },
+    {
+      "mode": "cloud",
+      "state": "processing",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        160,
+        106,
+        1056,
+        1128
+      ],
+      "transparentFraction": 0.5984632270832221
+    },
+    {
+      "mode": "cloud",
+      "state": "approval",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        184,
+        130,
+        1097,
+        1081
+      ],
+      "transparentFraction": 0.6147943804705326
+    },
+    {
+      "mode": "cloud",
+      "state": "suggestion",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        157,
+        119,
+        1125,
+        1162
+      ],
+      "transparentFraction": 0.5747731660599956
+    },
+    {
+      "mode": "cloud",
+      "state": "paused",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        166,
+        132,
+        1085,
+        1133
+      ],
+      "transparentFraction": 0.5654842303671314
+    },
+    {
+      "mode": "cloud",
+      "state": "sleep",
+      "width": 1254,
+      "height": 1254,
+      "bounds": [
+        166,
+        118,
+        1073,
+        1105
+      ],
+      "transparentFraction": 0.6149908808559023
+    }
+  ],
+  "runtimeLimitPerMode": 600000,
+  "normalization": "Alpha > 8 content bounds fit 75% canvas; centered horizontally; baseline 87.5%.",
+  "note": "PNG exports and masters are authoring files, not part of runtime WebP budget."
+}
