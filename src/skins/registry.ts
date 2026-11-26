@@ -5,6 +5,10 @@
  * (2) `npm run sync:skins` validates and copies it to src/assets/skins/<id>/,
  * (3) there is a line for it in SKINS below. Nothing else changes.
  *
+ * A skin of kind 'state-composite' (finley) is defined by its manifest (composite/states.json) instead of skin.json:
+ * complete = manifest valid + every referenced WebP present at both scales for every mode and state. Its line below
+ * carries what the manifest lacks (display name, token family). Adding another one is: drop the folder, run sync, add a line.
+ *
  * Which assets exist is discovered at build time from src/assets/skins (import.meta.glob), so the
  * `complete` flag can never claim more than what is actually shipped.
  */
@@ -12,6 +16,7 @@ import type { MissingReason, Skin, SkinDeclaration, SkinJson, CompleteSkin, Skin
 import { SKIN_STATES, type SkinState } from './states';
 import { FAMILY_TOKENS_READY } from './family';
 import { parseLayered, type ImageScale } from './layered/schema';
+import { parseComposite } from './composite/schema';
 
 export const DEFAULT_SKIN_ID = 'night-letter';
 
@@ -23,6 +28,9 @@ export const SKINS: readonly SkinDeclaration[] = [
   { id: 'night-letter', name: '夜航', family: 'night-voyage' },
   { id: 'orbit-courier', name: '星軌信使', family: 'night-voyage' },
   { id: 'prism-scribe', name: '稜鏡書靈', family: 'night-voyage' },
+  // state-composite: defined by its own manifest, not skin.json; the line carries what the manifest lacks
+  // (display name, token family; no accent override)
+  { id: 'finley', name: '魚先生', family: 'quiet-desk', kind: 'state-composite' },
 ];
 
 /* ---- asset discovery (build time) ---- */
@@ -47,6 +55,23 @@ const layerJsons = import.meta.glob('../assets/skins/*/layered/*.json', {
   eager: true,
   import: 'default',
 }) as Record<string, unknown>;
+
+// state-composite skins: WebP images and their manifest (copied by scripts/sync-skins.mjs only when the whole set validated)
+const compositeUrls = import.meta.glob('../assets/skins/*/composite/**/*.webp', {
+  eager: true,
+  query: '?no-inline',
+  import: 'default',
+}) as Record<string, string>;
+const compositeJsons = import.meta.glob('../assets/skins/*/composite/states.json', {
+  eager: true,
+  import: 'default',
+}) as Record<string, unknown>;
+
+function compositeFor(id: string) {
+  const manifest = compositeJsons[`../assets/skins/${id}/composite/states.json`];
+  const r = parseComposite(id, manifest, (rel) => compositeUrls[`../assets/skins/${id}/composite/${rel}`]);
+  return typeof r === 'string' ? { art: null, problem: r } : { art: r, problem: null };
+}
 
 function layeredFor(id: string) {
   const base = layerJsons[`../assets/skins/${id}/layered/layers.json`];
@@ -80,10 +105,41 @@ export function parseSkinJson(raw: unknown, decl: SkinDeclaration): SkinJson | n
   return o as unknown as SkinJson;
 }
 
+function resolveCompositeSkin(decl: SkinDeclaration, familyReady: (f: SkinFamily) => boolean): Skin {
+  const { art, problem } = compositeFor(decl.id);
+  const missing: string[] = [];
+  const reasons = new Set<MissingReason>();
+  if (!art) {
+    missing.push(problem ?? 'composite set');
+    reasons.add('asset');
+  }
+  if (!familyReady(decl.family)) {
+    missing.push(`${decl.family} palette`);
+    reasons.add('family-tokens');
+  }
+  return {
+    ...decl,
+    kind: 'state-composite',
+    composite: art,
+    compositeProblem: problem,
+    layered: null,
+    layeredProblem: null,
+    preferredTheme: null,
+    accent: null,
+    onAccent: null,
+    glow: null,
+    assets: { states: {}, collapsed: undefined, avatar: undefined },
+    complete: missing.length === 0,
+    missing,
+    reasons: [...reasons],
+  };
+}
+
 export function resolveSkin(
   decl: SkinDeclaration,
   familyReady: (f: SkinFamily) => boolean = (f) => FAMILY_TOKENS_READY[f] === true,
 ): Skin {
+  if (decl.kind === 'state-composite') return resolveCompositeSkin(decl, familyReady);
   const missing: string[] = [];
   const reasons = new Set<MissingReason>();
   const states: Partial<Record<SkinState, string>> = {};
@@ -121,6 +177,9 @@ export function resolveSkin(
   const layered = layeredFor(decl.id);
   return {
     ...decl,
+    kind: 'layered-svg',
+    composite: null,
+    compositeProblem: null,
     layered: layered.art,
     layeredProblem: layered.problem,
     preferredTheme: json?.preferredTheme ?? null,

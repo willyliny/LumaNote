@@ -369,6 +369,17 @@ export interface CapabilityResults {
   context_limit: number | null;
 }
 
+/**
+ * NEW (F4): where a model route ACTUALLY executes. `unknown` means the backend does not know (no route, a profile
+ * without a declared location, a backend that has not answered yet). It is never shown as `local`.
+ *
+ * Authoritative backend state, never derived by the frontend. The real backend must derive it from the model
+ * profile actually used for the current / most recent run (AFTER any fallback), where each profile carries an
+ * explicit, user-declared `execution_location`. It must NOT be inferred from provider name, protocol, base URL,
+ * host, or "looks like localhost". The UI only displays it (魚先生 skin) and reads it with `get_execution_mode`.
+ */
+export type ExecutionMode = 'local' | 'cloud' | 'unknown';
+
 export interface ModelProfile {
   id: string;
   display_name: string;
@@ -376,6 +387,12 @@ export interface ModelProfile {
   protocol: ProtocolType;
   base_url: string;
   model_id: string;
+  /**
+   * NEW (F4): explicit, user-declared execution location (Settings → 模型 → 執行位置). `unknown` only for a profile
+   * that predates the field; it must be chosen before the profile can be saved again. Never auto-filled from the URL
+   * or the provider.
+   */
+  execution_location: ExecutionMode;
   /** The credential itself is never returned (write-only). */
   has_credential: boolean;
   capabilities: CapabilityResults;
@@ -390,6 +407,8 @@ export interface ModelProfileInput {
   protocol: ProtocolType;
   base_url: string;
   model_id: string;
+  /** NEW (F4): required, explicit choice made by the user; the backend rejects anything else */
+  execution_location: Exclude<ExecutionMode, 'unknown'>;
   /** write-only; null = keep the stored credential */
   credential: string | null;
 }
@@ -502,6 +521,12 @@ export interface CommandMap {
   get_appearance: { args: Record<string, never>; result: Appearance };
   /** NEW (F2a): replaces the stored appearance and emits `appearance_changed` to every window. */
   set_appearance: { args: Appearance; result: Appearance };
+  /** NEW (F4): where the model route in use right now runs (authoritative; see ExecutionMode). */
+  get_execution_mode: { args: Record<string, never>; result: ExecutionModeInfo };
+  /** NEW (F4): is the assistant asleep (authoritative; see AssistantPower). */
+  get_assistant_power: { args: Record<string, never>; result: AssistantPower };
+  /** NEW (F4): wake or put the assistant to sleep; emits `assistant_power_changed` to every window. */
+  set_assistant_sleep: { args: { sleeping: boolean }; result: AssistantPower };
   /**
    * NEW (F2a, shell implements it in Rust): ask the shell to enlarge the floating window around its
    * centre (collapsed 96x96 -> expanded 280x280 for the radial menu) or restore it. Wait for it to resolve before
@@ -521,6 +546,25 @@ export interface CommandMap {
     args: { label: 'panel' | 'settings'; tab: string | null };
     result: Record<string, never>;
   };
+}
+
+/**
+ * NEW (F4): `get_execution_mode` returns where the model route in use right now actually runs; `execution_mode_changed`
+ * carries the same payload when the route's profile changes, that profile's location is edited, or a fallback happens.
+ * See `ExecutionMode` for what the real backend must do. `changed_at` is when the value last changed.
+ */
+export interface ExecutionModeInfo {
+  mode: ExecutionMode;
+  changed_at: Iso;
+}
+
+/**
+ * NEW (F4): is the assistant asleep? Sleep means: not running model or background work until woken. It is NOT
+ * do-not-disturb (`ObservationPolicy.dnd`: the user must not be interrupted, work may continue). Source of truth is
+ * the backend; the UI only reads it and writes it with `set_assistant_sleep`. Tray / automatic triggers: not built yet.
+ */
+export interface AssistantPower {
+  sleeping: boolean;
 }
 
 /** NEW (F2a) */
@@ -597,6 +641,10 @@ export interface AppearanceChangedEvent {
 
 export interface EventMap {
   appearance_changed: AppearanceChangedEvent;
+  /** NEW (F4): same payload as `get_execution_mode`; deliberately not an EventBase (no task_id / sequence) */
+  execution_mode_changed: ExecutionModeInfo;
+  /** NEW (F4): same payload as `get_assistant_power` */
+  assistant_power_changed: AssistantPower;
   task_progress: TaskProgressEvent;
   assistant_delta: AssistantDeltaEvent;
   approval_required: ApprovalRequiredEvent;
@@ -608,6 +656,8 @@ export interface EventMap {
 export type EventName = keyof EventMap;
 export const EVENT_NAMES: readonly EventName[] = [
   'appearance_changed',
+  'execution_mode_changed',
+  'assistant_power_changed',
   'task_progress',
   'assistant_delta',
   'approval_required',

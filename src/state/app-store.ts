@@ -5,6 +5,7 @@ import {
   type ChatAttachment,
   type ChatMessage,
   type EventMap,
+  type ExecutionMode,
   type ObservationPolicy,
   type ObservationStatus,
   type Task,
@@ -34,6 +35,14 @@ interface AppState {
   /** UI-only: the chat input is focused / voice is listening (shared across windows) */
   listening: boolean;
   notice: Notice | null;
+  /**
+   * NEW (F4): where the model route in use right now actually runs, as reported by the backend
+   * (`get_execution_mode` + `execution_mode_changed`). Never derived here. `unknown` until the first answer, and again
+   * whenever the backend cannot be asked: it is never presented as local.
+   */
+  executionMode: { mode: ExecutionMode; changed_at: string | null; loaded: boolean };
+  /** NEW (F4): the assistant is asleep (backend state: `get_assistant_power` + `assistant_power_changed`) */
+  sleeping: boolean;
 }
 
 export const appStore = createStore<AppState>({
@@ -45,6 +54,8 @@ export const appStore = createStore<AppState>({
   observation: null,
   listening: false,
   notice: null,
+  executionMode: { mode: 'unknown', changed_at: null, loaded: false },
+  sleeping: false,
 });
 export const useApp = <R>(select: (s: AppState) => R): R => useStore(appStore, select);
 
@@ -125,6 +136,47 @@ export async function refreshObservation() {
   }
 }
 
+const MODES: readonly ExecutionMode[] = ['local', 'cloud', 'unknown'];
+/** bumped by every execution_mode / power event, so a slower authoritative read that started earlier cannot overwrite a newer event */
+let modeEpoch = 0;
+let powerEpoch = 0;
+
+/** Authoritative read. A failed read means we cannot know where the model runs: `unknown`, never a stale or guessed value. */
+export async function refreshExecutionMode() {
+  const epoch = modeEpoch;
+  try {
+    const r = await ipc.invoke('get_execution_mode', {});
+    if (epoch !== modeEpoch) return; // an event arrived while asking: it is newer
+    appStore.set({
+      executionMode: { mode: MODES.includes(r.mode) ? r.mode : 'unknown', changed_at: r.changed_at, loaded: true },
+    });
+  } catch {
+    if (epoch === modeEpoch) appStore.set({ executionMode: { mode: 'unknown', changed_at: null, loaded: true }, syncError: true });
+  }
+}
+
+export async function refreshPower() {
+  const epoch = powerEpoch;
+  try {
+    const r = await ipc.invoke('get_assistant_power', {});
+    if (epoch === powerEpoch) appStore.set({ sleeping: r.sleeping === true });
+  } catch {
+    appStore.set({ syncError: true });
+  }
+}
+
+function onExecutionMode(ev: EventMap['execution_mode_changed']) {
+  modeEpoch++;
+  appStore.set({
+    executionMode: { mode: MODES.includes(ev.mode) ? ev.mode : 'unknown', changed_at: ev.changed_at, loaded: true },
+  });
+}
+
+function onPower(ev: EventMap['assistant_power_changed']) {
+  powerEpoch++;
+  appStore.set({ sleeping: ev.sleeping === true });
+}
+
 /** Mount / reconnect: replace everything with what the backend says is true. */
 export async function syncAll() {
   try {
@@ -133,6 +185,8 @@ export async function syncAll() {
       refreshMessages(),
       refreshToday(),
       refreshObservation(),
+      refreshExecutionMode(),
+      refreshPower(),
     ]);
     lastSeq.clear();
     for (const task of tasks) lastSeq.set(task.id, task.sequence);
@@ -303,6 +357,8 @@ export function startApp() {
   ipc.listen('artifact_ready', onArtifact);
   ipc.listen('suggestion_ready', onSuggestion);
   ipc.listen('observation_status', onObservation);
+  ipc.listen('execution_mode_changed', onExecutionMode);
+  ipc.listen('assistant_power_changed', onPower);
   void syncAll();
 
   // Reconnect triggers: window shown again, network back, tab refocused.
@@ -400,6 +456,13 @@ export const actions = {
       await refreshToday();
       if (r.task_id) await refreshTask(r.task_id);
     }),
+  /** NEW (F4): wake or put the assistant to sleep. The backend answers (and tells every other window by event). */
+  setSleep: (sleeping: boolean) =>
+    run(async () => {
+      powerEpoch++;
+      const r = await ipc.invoke('set_assistant_sleep', { sleeping });
+      appStore.set({ sleeping: r.sleeping });
+    }),
   setPolicy: (policy: ObservationPolicy) =>
     run(async () => {
       const r = await ipc.invoke('set_observation_policy', { policy });
@@ -437,11 +500,14 @@ export function selectJobs(tasks: Record<string, Task>): Task[] {
   return Object.values(tasks).filter((x) => x.kind === 'job');
 }
 
+/** Priority: awaiting > listening > working > sleep > dnd > suggestion > idle (F4) */
 export function deriveSpriteState(s: AppState): SpriteState {
   const tasks = Object.values(s.tasks);
   if (tasks.some((x) => x.status === 'awaiting_user')) return 'awaiting';
   if (s.listening) return 'listening';
   if (tasks.some((x) => x.status === 'running' || x.status === 'verifying')) return 'working';
+  // sleep (assistant asleep) outranks do-not-disturb; input focus (listening) above wakes the DISPLAY state only
+  if (s.sleeping) return 'sleep';
   const ob = s.observation?.status;
   if (ob && (ob.dnd || ob.paused)) return 'dnd';
   if (s.today?.suggestions.length) return 'suggestion';

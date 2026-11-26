@@ -4,6 +4,7 @@ import { startWindowDrag } from '../../lib/ipc-tauri';
 import { t } from '../../lib/strings';
 import { Icon } from '../../components/Icon';
 import { Sprite } from '../../components/Sprite';
+import { useSpriteName } from '../../components/useSpriteName';
 import { SPRITE_STATES, type SpriteState } from '../../components/spriteState';
 import { actions, deriveSpriteState, useApp } from '../../state/app-store';
 import { Wheel } from './Wheel';
@@ -190,6 +191,7 @@ export function FloatingApp() {
   const live = useApp(deriveSpriteState);
   const forced = forcedState();
   const state = forced ?? live;
+  const names = useSpriteName(state);
   const [dock, setDock] = useState<Dock>(readDock);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const wheel = useWheel();
@@ -270,8 +272,8 @@ export function FloatingApp() {
       <div className={`float float--dock float--${dock}`} data-state={state} data-testid="float-collapsed">
         <button
           className="dock"
-          aria-label={`${t.sprite.expand}：${t.sprite.describe[state]}`}
-          title={t.sprite.describe[state]}
+          aria-label={`${t.sprite.expand}：${names.describe}`}
+          title={names.describe}
           onClick={() => setDock('none')}
           onPointerEnter={(e) => {
             if (e.buttons === 0) dockTimer.current = window.setTimeout(() => setDock('none'), 250);
@@ -315,8 +317,8 @@ export function FloatingApp() {
             }
             openPanel(state === 'awaiting' ? 'tasks' : state === 'suggestion' ? 'today' : null);
           }}
-          aria-label={t.sprite.describe[state]}
-          title={t.sprite.describe[state]}
+          aria-label={names.describe}
+          title={names.describe}
           onPointerEnter={wheel.enter}
           onPointerMove={onSpriteMove} /* also re-arms the wheel if an enter event was missed */
           onPointerLeave={wheel.leave}
@@ -353,7 +355,7 @@ export function FloatingApp() {
       </div>
 
       <p className="sr-only" role="status">
-        {t.sprite.label[state]}
+        {names.label}
       </p>
     </div>
   );

@@ -13,6 +13,17 @@ import type {
 } from './ipc-types';
 import type { SpriteState } from '../components/spriteState';
 
+const EXECUTION_MODE_LABEL = { local: '地端', cloud: '雲端' } as const;
+const SPRITE_STATE_LABEL = {
+  idle: '待命',
+  listening: '正在聆聽',
+  working: '處理中',
+  awaiting: '等你確認',
+  suggestion: '有建議',
+  dnd: '勿擾中',
+  sleep: '休眠',
+} satisfies Record<SpriteState, string>;
+
 export const t = {
   appName: 'LumaNote',
   tabs: { chat: '對話', tasks: '任務', today: '今日' },
@@ -44,14 +55,7 @@ export const t = {
   },
 
   sprite: {
-    label: {
-      idle: '待命',
-      listening: '正在聆聽',
-      working: '處理中',
-      awaiting: '等你確認',
-      suggestion: '有建議',
-      dnd: '勿擾中',
-    } satisfies Record<SpriteState, string>,
+    label: SPRITE_STATE_LABEL,
     describe: {
       idle: '精靈待命中，點一下開啟面板',
       listening: '精靈正在聆聽輸入',
@@ -59,7 +63,11 @@ export const t = {
       awaiting: '有一項操作等你確認',
       suggestion: '精靈有一則建議',
       dnd: '勿擾模式或觀察已暫停',
+      sleep: '休眠中，精靈暫時不執行工作',
     } satisfies Record<SpriteState, string>,
+    /** accessible name of a state-composite sprite: 「魚先生 · 地端 · 待命」 (skin · where the model runs · state) */
+    compositeName: (skin: string, mode: 'local' | 'cloud', state: SpriteState) =>
+      `${skin} · ${EXECUTION_MODE_LABEL[mode]} · ${SPRITE_STATE_LABEL[state]}`,
     collapse: '貼邊收合',
     expand: '展開',
     hintOpen: '查看',
@@ -68,6 +76,9 @@ export const t = {
     hintSuggestionLead: '小提示',
     previewBackdrop: '桌面預覽背景',
   },
+
+  /** where the model actually runs, as reported by the backend; only these two words are ever shown on the character */
+  executionMode: EXECUTION_MODE_LABEL,
 
   header: {
     idle: '目前沒有進行中的工作',
@@ -258,8 +269,12 @@ export const t = {
     previewing: '預覽中',
     preparing: '素材準備中',
     preferredTheme: { light: '適合淺色', dark: '適合深色' },
-    cardLabel: (name: string, family: string, current: boolean, ready: boolean, layered = false) =>
-      `${name}，${family}${layered ? '，2.5D 立體動態' : ''}${current ? '，目前使用' : ''}${ready ? '' : '，素材準備中，無法套用'}`,
+    cardLabel: (name: string, family: string, current: boolean, ready: boolean, layered = false, composite = false) =>
+      `${name}，${family}${layered ? '，2.5D 立體動態' : ''}${composite ? '，地端與雲端兩套造型' : ''}${current ? '，目前使用' : ''}${ready ? '' : '，素材準備中，無法套用'}`,
+    composite: '地端／雲端',
+    compositeTip: '依模型實際執行的位置顯示地端或雲端造型，每個狀態是一張完整的圖，沒有 2.5D 動態。',
+    compositeUnknown: '需要先為使用中的模型設定執行位置',
+    compositePreviewTitle: (name: string) => `${name}的地端與雲端造型（各七種狀態）`,
     layered: '2.5D',
     layeredTip: '立體分層造型，浮動入口會有輕微漂浮與眨眼；系統開啟「減少動態」時改用平面圖。',
     previewTitle: (name: string) => `${name}的六種狀態`,
@@ -308,6 +323,10 @@ export const t = {
     baseUrl: '端點網址（base URL）',
     modelId: '模型 ID',
     displayName: '顯示名稱',
+    executionLocation: '執行位置',
+    executionLocationHelp: '這個模型實際在哪裡執行，由你自己宣告；系統不會從網址或供應商推測。',
+    executionLocationRequired: '請選擇執行位置',
+    executionLocationUnset: '未設定',
     credential: '金鑰',
     credentialSet: '已設定（儲存後不會再顯示）',
     credentialUnset: '尚未設定',
@@ -392,6 +411,8 @@ export const t = {
     pausedUntil: (when: string) => `已暫停，預計 ${when} 恢復`,
     dnd: '勿擾',
     dndHelp: '勿擾時不顯示推測型建議，已排好的提醒仍會送出。',
+    sleep: '休眠',
+    sleepHelp: '休眠是精靈暫停執行模型與背景工作，直到喚醒；勿擾只是不打擾你，工作仍可繼續。',
     status: { off: '觀察已關閉', active: '觀察中', paused: '觀察已暫停' },
     sources: '觀察來源',
     sourceName: {

@@ -18,6 +18,8 @@ import {
   type CommandResult,
   type ConnectionTestResult,
   type EventMap,
+  type ExecutionMode,
+  type ExecutionModeInfo,
   type EventName,
   type IpcErrorKind,
   type Memory,
@@ -93,6 +95,15 @@ interface MockState {
   routes: ModelRoute[];
   policy: ObservationPolicy;
   lastSampleAt: string | null;
+  /** assistant is asleep (get_assistant_power / set_assistant_sleep) */
+  sleeping: boolean;
+  /** a simulated fallback is in effect: the profile that ran instead of the route's primary (null = none) */
+  fallbackProfileId: string | null;
+  /** TEST ONLY (debug.setExecutionMode): forces the published mode regardless of the route; null = computed */
+  modeOverride: ExecutionMode | null;
+  /** the last published execution mode and the profile it was computed from */
+  execMode: ExecutionModeInfo;
+  execProfileId: string | null;
 }
 
 const CONVERSATION_ID = 'conv-main';
@@ -114,6 +125,21 @@ const PROTOCOLS: ProtocolInfo[] = [
   { protocol: 'gemini_generate', available: false },
   { protocol: 'local_endpoint', available: false },
 ];
+
+/**
+ * The mock's stand-in for the backend rule (ipc-types ExecutionMode): the mode is the explicit, user-declared
+ * `execution_location` of the profile actually used for the chat route, after any fallback. Nothing is inferred from
+ * provider, protocol or URL; no profile or an undeclared location is `unknown`.
+ */
+function activeProfileId(routes: ModelRoute[], fallbackProfileId: string | null): string | null {
+  return fallbackProfileId ?? routes.find((r) => r.purpose === 'chat')?.primary_profile_id ?? null;
+}
+function modeOf(profiles: ModelProfile[], routes: ModelRoute[], fallbackProfileId: string | null, override: ExecutionMode | null): ExecutionMode {
+  if (override !== null) return override;
+  const id = activeProfileId(routes, fallbackProfileId);
+  const loc = profiles.find((p) => p.id === id)?.execution_location;
+  return loc === 'local' || loc === 'cloud' ? loc : 'unknown';
+}
 
 function seedTask(p: Partial<Task> & Pick<Task, 'id' | 'intent' | 'status'>): Task {
   const created = Date.now() - 20 * HOUR;
@@ -341,6 +367,7 @@ function seedState(): MockState {
       protocol: 'openai_chat_compatible',
       base_url: 'https://api.sample-llm.example/v1',
       model_id: 'sample-chat-1',
+      execution_location: 'cloud',
       has_credential: true,
       capabilities: {
         states: {
@@ -362,6 +389,20 @@ function seedState(): MockState {
       protocol: 'anthropic_messages',
       base_url: 'https://api.sample-claude.example',
       model_id: 'sample-long-1',
+      execution_location: 'cloud',
+      has_credential: false,
+      capabilities: DEFAULT_CAPS,
+      verified_at: null,
+      config_version: 1,
+    },
+    {
+      id: 'prof-3',
+      display_name: '本機小模型',
+      provider: '本機端點',
+      protocol: 'openai_chat_compatible',
+      base_url: 'http://127.0.0.1:11434/v1',
+      model_id: 'sample-local-1',
+      execution_location: 'local',
       has_credential: false,
       capabilities: DEFAULT_CAPS,
       verified_at: null,
@@ -451,6 +492,12 @@ function seedState(): MockState {
     routes,
     policy,
     lastSampleAt: isoAt(Date.now() - 20_000),
+    sleeping: false,
+    fallbackProfileId: null,
+    modeOverride: null,
+    // computed from the seeded chat route right below (see modeOf); published once so get_execution_mode always answers
+    execMode: { mode: modeOf(profiles, routes, null, null), changed_at: isoAt(Date.now()) },
+    execProfileId: activeProfileId(routes, null),
   };
 }
 
@@ -516,6 +563,14 @@ interface MockDebug {
   speed: number;
   /** every set_floating_expanded call, with whether the wheel was already in the DOM at call time */
   expandedLog: { expanded: boolean; wheelInDom: boolean }[];
+  /** TEST ONLY: force the published execution mode (null = back to the value computed from the route) and emit the event */
+  setExecutionMode(mode: ExecutionMode | null): void;
+  /**
+   * TEST ONLY: simulate a fallback of the chat route: the run uses `profileId`, or else the route's first fallback profile,
+   * or else the first other profile with a declared location. Emits execution_mode_changed when the mode changes.
+   * `simulateFallback(null)` ends it.
+   */
+  simulateFallback(profileId?: string | null): void;
 }
 
 /** The mock "backend" keeps appearance in localStorage so it survives reloads and is shared by windows. */
@@ -581,6 +636,16 @@ export function createMockIpc(): IpcClient {
     sequence: ++state.globalSeq,
     task_id: null,
   });
+
+  /** recompute the execution mode from the route; publish (state + event, every window) only when it or the profile changed */
+  function publishMode() {
+    const mode = modeOf(state.profiles, state.routes, state.fallbackProfileId, state.modeOverride);
+    const profileId = activeProfileId(state.routes, state.fallbackProfileId);
+    if (mode === state.execMode.mode && profileId === state.execProfileId) return;
+    state.execMode = { mode, changed_at: nowIso() };
+    state.execProfileId = profileId;
+    emit('execution_mode_changed', state.execMode);
+  }
 
   const err = (kind: IpcErrorKind, message: string, retryable = false) =>
     new IpcError({ kind, message, retryable });
@@ -1138,6 +1203,10 @@ export function createMockIpc(): IpcClient {
       if (!/^https:\/\//.test(profile.base_url) && !loopback.test(profile.base_url)) {
         throw err('permission_denied', '遠端端點必須使用 HTTPS；HTTP 只允許本機 loopback 位址。');
       }
+      // the location is the user's explicit declaration: never defaulted, never derived from the URL or the provider
+      if (profile.execution_location !== 'local' && profile.execution_location !== 'cloud') {
+        throw err('permission_denied', '請明確選擇執行位置（地端或雲端）。');
+      }
       const existing = profile.id ? state.profiles.find((p) => p.id === profile.id) : undefined;
       if (existing && existing.base_url !== profile.base_url && !profile.credential) {
         throw err('authorization_required', '修改端點後必須重新輸入金鑰，確認金鑰綁定的對象。');
@@ -1153,6 +1222,7 @@ export function createMockIpc(): IpcClient {
           protocol: profile.protocol,
           base_url: profile.base_url,
           model_id: profile.model_id,
+          execution_location: profile.execution_location,
           has_credential: profile.credential ? true : existing.has_credential,
           config_version: existing.config_version + 1,
         });
@@ -1161,6 +1231,7 @@ export function createMockIpc(): IpcClient {
           existing.verified_at = null;
         }
         commit();
+        publishMode(); // that profile may be the one in use: a location edit changes the mode
         return existing;
       }
       const created: ModelProfile = {
@@ -1170,6 +1241,7 @@ export function createMockIpc(): IpcClient {
         protocol: profile.protocol,
         base_url: profile.base_url,
         model_id: profile.model_id,
+        execution_location: profile.execution_location,
         has_credential: !!profile.credential,
         capabilities: DEFAULT_CAPS,
         verified_at: null,
@@ -1188,7 +1260,9 @@ export function createMockIpc(): IpcClient {
       state.policy.cloud_scope.allowed_profile_ids = state.policy.cloud_scope.allowed_profile_ids.filter(
         (x) => x !== pid,
       );
+      if (state.fallbackProfileId === pid) state.fallbackProfileId = null;
       commit();
+      publishMode();
       return {};
     },
     test_model_profile: async ({ profile_id }) => {
@@ -1261,8 +1335,18 @@ export function createMockIpc(): IpcClient {
     },
     set_model_routes: ({ routes }) => {
       state.routes = routes;
+      state.fallbackProfileId = null; // a new assignment starts a fresh run on the assigned profile
       commit();
+      publishMode(); // the route's profile may have changed
       return routes;
+    },
+    get_execution_mode: () => state.execMode,
+    get_assistant_power: () => ({ sleeping: state.sleeping }),
+    set_assistant_sleep: ({ sleeping }) => {
+      state.sleeping = sleeping === true;
+      const payload = { sleeping: state.sleeping };
+      emit('assistant_power_changed', payload);
+      return payload;
     },
     get_appearance: () => readStoredAppearance(),
     set_appearance: (a) => {
@@ -1300,6 +1384,24 @@ export function createMockIpc(): IpcClient {
     },
     speed: SPEED,
     expandedLog: [],
+    setExecutionMode(mode) {
+      state.modeOverride = mode;
+      publishMode();
+    },
+    simulateFallback(profileId) {
+      if (profileId === null) state.fallbackProfileId = null;
+      else {
+        const route = state.routes.find((r) => r.purpose === 'chat');
+        const current = activeProfileId(state.routes, null);
+        const pick =
+          profileId ??
+          route?.fallback_profile_ids[0] ??
+          state.profiles.find((p) => p.id !== current && (p.execution_location === 'local' || p.execution_location === 'cloud'))?.id ??
+          null;
+        state.fallbackProfileId = pick;
+      }
+      publishMode();
+    },
   };
   (window as unknown as { __lumaMock: MockDebug }).__lumaMock = debug;
 

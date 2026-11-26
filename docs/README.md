@@ -29,6 +29,7 @@
 | --- | --- |
 | `design/skins/<造型 ID>/` | 六款造型的平面 SVG 與 `skin.json`；前端素材的來源 |
 | `design/skins/<造型 ID>/layered/` | 2.5D 分層 PNG、`layers.json`、`states.json` |
+| `design/skins/finley/assets-v1/` | 魚先生（狀態整張圖格式）：地端／雲端各七張 WebP 與 PNG 備份、`states.json`、參考解析器；只有 WebP 與清單會被同步進前端 |
 | `design/skins/night-voyage-tokens.json` | 夜航系列的介面配色 |
 | `design/design-tokens.json` | 預設（quiet-desk）系列的介面配色與尺寸 |
 | `design/skins/*-DELIVERY.zh-TW.md` | 設計方的交付說明 |

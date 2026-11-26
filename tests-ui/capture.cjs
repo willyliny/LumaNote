@@ -596,9 +596,10 @@ async function runAppearanceFlow(browser) {
   await sp.goto(`${BASE}/settings.html?theme=light&tab=appearance`);
   await sp.waitForSelector('.skin');
   const cards = await sp.locator('.skin').evaluateAll((els) => els.map((e) => ({ id: e.dataset.skinId, disabled: e.getAttribute('aria-disabled'), text: e.innerText.replace(/\n/g, ' ') })));
-  check('six skin cards, all selectable (assets complete)', cards.length === 6 && cards.every((c) => c.disabled === 'false'), JSON.stringify(cards.map((c) => c.id + ':' + c.disabled)));
+  // F4: was `cards.length === 6`; the seventh card is 魚先生 (state-composite), the first six are unchanged
+  check('seven skin cards (six flat/2.5D + finley), all selectable (assets complete)', cards.length === 7 && cards.every((c) => c.disabled === 'false') && cards.slice(0, 6).every((c) => c.id !== 'finley') && cards[6].id === 'finley', JSON.stringify(cards.map((c) => c.id + ':' + c.disabled)));
   check('default skin is night-letter and marked 目前使用', /目前使用/.test(cards.find((c) => c.id === 'night-letter').text));
-  await shot(sp, 'settings-skins-all-six-light');
+  await shot(sp, 'settings-skins-all-seven-light');
   const skinOf = (pg) => pg.evaluate(() => document.documentElement.getAttribute('data-skin') + '/' + document.documentElement.getAttribute('data-family'));
   check('floating starts with night-letter', (await skinOf(float)).startsWith('night-letter'), await skinOf(float));
 
@@ -1250,6 +1251,7 @@ async function runLayered(browser) {
   if (on('transparency')) await runTransparency(browser);
   if (on('flow')) await runAppearanceFlow(browser);
   if (on('layered')) await runLayered(browser);
+  if (on('finley')) await require('./finley-checks.cjs')({ browser, BASE, OUT, check, watch, shot, LAYOUT, contactSheet });
   await browser.close();
   const failed = results.filter((r) => !r.ok);
   console.log(`\nCHECKS: ${results.length - failed.length} passed, ${failed.length} failed`);

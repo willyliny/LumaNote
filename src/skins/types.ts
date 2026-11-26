@@ -1,5 +1,6 @@
 import type { SkinState } from './states';
 import type { LayeredArt } from './layered/schema';
+import type { CompositeArt } from './composite/schema';
 
 export type SkinFamily = 'quiet-desk' | 'night-voyage';
 export type SkinTheme = 'light' | 'dark';
@@ -15,11 +16,22 @@ export interface SkinJson {
   glow?: string;
 }
 
+/**
+ * How a skin is drawn.
+ *  - layered-svg (default, the six original skins): six flat SVG states + collapsed + avatar + skin.json, optionally
+ *    with an 8-layer 2.5D set;
+ *  - state-composite (finley): one complete transparent WebP per execution mode and state, defined by its own
+ *    manifest instead of skin.json. Not convertible to the layered format.
+ */
+export type SkinKind = 'layered-svg' | 'state-composite';
+
 /** One registry line: what we know before any asset arrives. */
 export interface SkinDeclaration {
   id: string;
   name: string;
   family: SkinFamily;
+  /** omitted = 'layered-svg' */
+  kind?: SkinKind;
 }
 
 export type MissingReason =
@@ -35,6 +47,11 @@ export interface SkinAssets {
 }
 
 export interface Skin extends SkinDeclaration {
+  kind: SkinKind;
+  /** state-composite skins: the validated image set; null for every other skin or when the set is incomplete */
+  composite: CompositeArt | null;
+  /** why a composite set was refused (dev tools and tests); null when absent or fine */
+  compositeProblem: string | null;
   preferredTheme: SkinTheme | null;
   accent: SkinJson['accent'] | null;
   onAccent: SkinJson['onAccent'] | null;
@@ -55,8 +72,9 @@ export interface Skin extends SkinDeclaration {
   reasons: MissingReason[];
 }
 
-/** A skin that may be applied: all assets are guaranteed present. */
-export interface CompleteSkin extends Skin {
+/** A flat / 2.5D skin that may be applied: all assets are guaranteed present. */
+export interface CompleteLayeredSkin extends Skin {
+  kind: 'layered-svg';
   complete: true;
   assets: {
     states: Record<SkinState, string>;
@@ -64,3 +82,13 @@ export interface CompleteSkin extends Skin {
     avatar: string;
   };
 }
+
+/** A composite skin that may be applied: manifest valid and every WebP present at both scales for every mode and state. */
+export interface CompleteCompositeSkin extends Skin {
+  kind: 'state-composite';
+  complete: true;
+  composite: CompositeArt;
+}
+
+/** A skin that may be applied. Narrow on `kind` before touching its art. */
+export type CompleteSkin = CompleteLayeredSkin | CompleteCompositeSkin;

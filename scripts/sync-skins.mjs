@@ -20,6 +20,13 @@
  * copied to <dest>/<id>/layered/ ONLY when the whole set passes (all-or-nothing). A failing set is reported
  * as LAYERED-REJECT, any previously synced layered copy is removed, and the skin keeps its flat SVG art.
  *
+ * State-composite skins (registry line has kind: 'state-composite', e.g. finley): one transparent image per mode and
+ * state, no skin.json and no SVG. <src>/<id>/assets-v1/{states.json,<mode>/<state>@1x.webp,@2x.webp} is validated by
+ * scripts/composite-validate.mjs (manifest schema, safe paths, real WebP headers with alpha and exact size, byte
+ * budget) and copied to <dest>/<id>/composite/ ONLY when the whole set passes: the manifest and the WebP files, never
+ * the PNG backups, masters/, previews or prompts. A failing set is reported as COMPOSITE-REJECT and any previously
+ * synced copy is removed: there is no flat fallback art for such a skin, it is simply not available.
+ *
  * Folders in <src> that are neither registered in registry.ts nor contain a skin.json (e.g. app-icon) are skipped.
  *
  * Exit code 0: everything found passed. 1: at least one skin, layered set or the token file was rejected.
@@ -28,6 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateLayeredDir, MAX_SKIN_BYTES } from './layered-validate.mjs';
+import { validateCompositeDir, COMPOSITE_DIR, MANIFEST_FILE } from './composite-validate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -59,8 +67,8 @@ function readRegistry() {
   try {
     const src = fs.readFileSync(REGISTRY, 'utf8');
     const out = new Map();
-    for (const m of src.matchAll(/\{\s*id:\s*'([a-z0-9-]+)'\s*,\s*name:\s*'([^']+)'\s*,\s*family:\s*'([a-z-]+)'\s*\}/g)) {
-      out.set(m[1], { name: m[2], family: m[3] });
+    for (const m of src.matchAll(/\{\s*id:\s*'([a-z0-9-]+)'\s*,\s*name:\s*'([^']+)'\s*,\s*family:\s*'([a-z-]+)'\s*(?:,\s*kind:\s*'([a-z-]+)'\s*)?\}/g)) {
+      out.set(m[1], { name: m[2], family: m[3], kind: m[4] ?? 'layered-svg' });
     }
     return out;
   } catch {
@@ -272,6 +280,24 @@ function copySkin(dir, id, layeredFiles) {
   fs.renameSync(tmp, path.join(DEST, id));
 }
 
+/** composite skins: the manifest and the WebP files only, into <dest>/<id>/composite/ (all-or-nothing) */
+function copyComposite(dir, id, files) {
+  const tmp = path.join(DEST, `.${id}.tmp`);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  for (const f of files) {
+    const to = path.join(tmp, 'composite', f);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(path.join(dir, COMPOSITE_DIR, f), to);
+  }
+  fs.rmSync(path.join(DEST, id), { recursive: true, force: true });
+  fs.renameSync(tmp, path.join(DEST, id));
+}
+
+/** a composite skin that no longer validates must not keep an old copy around */
+function removeComposite(id) {
+  fs.rmSync(path.join(DEST, id), { recursive: true, force: true });
+}
+
 /* ------------------------------ night-voyage tokens ------------------------------ */
 const kebab = (k) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
@@ -351,7 +377,7 @@ function main() {
           console.log(`(skipped ${e.name}/: not registered and has no skin.json)`);
           continue;
         }
-        candidates.push({ id: e.name, dir, origin: SRC });
+        candidates.push({ id: e.name, dir, origin: SRC, kind: registry.get(e.name)?.kind ?? 'layered-svg' });
       }
       // symlinked skin folders could point anywhere: refuse them
       else if (e.isSymbolicLink()) results.push({ id: e.name, ok: false, errors: ['symbolic link, refused'], warnings: [] });
@@ -361,6 +387,16 @@ function main() {
   }
 
   for (const c of candidates) {
+    if (c.kind === 'state-composite') {
+      const v = validateCompositeDir(c.dir, c.id);
+      const reg = registry.get(c.id);
+      if (!FAMILIES.includes(reg?.family)) v.errors.push(`registry family "${reg?.family}" is not one of ${FAMILIES.join(', ')}`);
+      const ok = v.errors.length === 0;
+      if (ok) copyComposite(c.dir, c.id, v.files);
+      else removeComposite(c.id);
+      results.push({ id: c.id, ok, errors: v.errors, warnings: v.warnings, origin: c.origin, composite: v });
+      continue;
+    }
     const v = validateSkinDir(c.dir, c.id, registry);
     const ok = v.errors.length === 0;
     const layered = ok ? validateLayeredDir(c.dir, c.id) : null;
@@ -392,7 +428,12 @@ function main() {
   if (results.length === 0) console.log('no skin folders found');
   for (const r of results) {
     console.log(`${r.ok ? 'PASS  ' : 'REJECT'} ${r.id}${r.origin && r.origin !== SRC ? `   [from ${r.origin}]` : ''}`);
-    if (r.ok) console.log(`       copied ${REQUIRED_SVGS.length} svg + skin.json -> ${path.relative(ROOT, path.join(DEST, r.id)) || DEST}`);
+    if (r.ok && r.composite) {
+      const n = r.composite.files.length - 1;
+      console.log(`       state-composite: copied ${n} webp + ${MANIFEST_FILE} -> ${path.relative(ROOT, path.join(DEST, r.id, 'composite')) || DEST}`);
+      console.log(`       runtime bytes: local ${r.composite.bytes.local}, cloud ${r.composite.bytes.cloud} (limit per mode 600000); manifest ${r.composite.bytes.manifest}; shipped total ${r.composite.bytes.total}`);
+    } else if (r.ok) console.log(`       copied ${REQUIRED_SVGS.length} svg + skin.json -> ${path.relative(ROOT, path.join(DEST, r.id)) || DEST}`);
+    else if (r.composite) console.log(`COMPOSITE-REJECT ${r.id}  (nothing copied; any older synced copy was removed; this skin is unavailable)`);
     for (const e of r.errors) console.log(`       x ${e}`);
     for (const w of r.warnings) console.log(`       ! ${w}`);
     const L = r.layered;
@@ -408,12 +449,16 @@ function main() {
   console.log(`\n${familyNote}`);
   const registered = [...registry.keys()];
   const synced = results.filter((r) => r.ok).map((r) => r.id);
-  const waiting = registered.filter((id) => !fs.existsSync(path.join(DEST, id, 'skin.json')));
+  const waiting = registered.filter(
+    (id) => !fs.existsSync(path.join(DEST, id, registry.get(id)?.kind === 'state-composite' ? `composite/${MANIFEST_FILE}` : 'skin.json')),
+  );
   if (waiting.length) console.log(`registered but no assets in dest (素材準備中): ${waiting.join(', ')}`);
   console.log(`\n${synced.length} synced, ${results.filter((r) => !r.ok).length} rejected`);
 
   const layeredFailed = results.filter((r) => r.layered && !r.layered.ok && !r.layered.absent);
   if (layeredFailed.length) console.log(`layered sets rejected (flat art still works): ${layeredFailed.map((r) => r.id).join(', ')}`);
+  const compositeOk = results.filter((r) => r.composite && r.ok);
+  if (compositeOk.length) console.log(`state-composite art: ${compositeOk.length} skin(s), ${compositeOk.reduce((n, r) => n + r.composite.bytes.total, 0)} bytes shipped in total`);
   const layeredOk = results.filter((r) => r.layered?.ok);
   console.log(`layered 2.5D art: ${layeredOk.length} skins, ${layeredOk.reduce((n, r) => n + r.layered.bytes, 0)} bytes in total`);
   process.exit(results.some((r) => !r.ok) || layeredFailed.length || familyFailed ? 1 : 0);

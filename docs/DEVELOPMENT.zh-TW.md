@@ -44,7 +44,7 @@ cargo test -p lumanote-core                                   # 核心
 cargo test -p lumanote-shell                                  # 外殼的幾何與位置保存
 cargo clippy --workspace --all-targets -- -D warnings    # 靜態檢查
 npm run build                                            # 前端型別檢查與建置
-npm run test:layered                                     # 分層素材驗證器
+npm run test:layered                                     # 分層與整張圖（WebP）素材驗證器
 ```
 
 介面檢查（需要自行安裝 Playwright）：
@@ -91,7 +91,19 @@ node tests-ui/capture.cjs http://localhost:4173
 1. 把素材放進 `docs/design/skins/<ID>/`：六種狀態的 SVG、`collapsed.svg`、`avatar.svg`、`skin.json`；分層版放在 `layered/` 子資料夾（`layers.json`、`states.json`、各圖層的 `@1x.png` 與 `@2x.png`）。格式見 `docs/briefs/` 的後兩份簡報。
 2. 執行 `npm run sync:skins`。驗證失敗的造型不會被複製；分層素材失敗時該造型退回平面版。
 3. 新造型要在 `src/skins/registry.ts` 的 `SKINS` 加一行。
-4. `src/assets/skins/` 是同步產生的結果，請不要手動修改，改來源後重新同步。
+4. 整張圖造型（魚先生）的格式與流程見下一節。
+5. `src/assets/skins/` 是同步產生的結果，請不要手動修改，改來源後重新同步。
+
+### 新增狀態整張圖（state-composite）造型
+
+魚先生（`finley`）不是八層格式，沒有 `skin.json`、平面 SVG、`collapsed.svg`、`avatar.svg`：
+
+1. 設計方素材放在 `docs/design/skins/<ID>/assets-v1/`：`states.json`（schemaVersion 1、rendering `state-composite`、模式恰為 `local` 與 `cloud`、各七個狀態，每個狀態有 `src` 192×192 與 `src2x` 384×384 的 WebP）。PNG 備份、`masters/`、預覽與提示詞不會被複製。
+2. `npm run sync:skins` 驗證後才複製到 `src/assets/skins/<ID>/composite/`（全有或全無）：清單格式、路徑安全、真實 WebP 標頭（含透明通道與精確尺寸）、每個模式的執行期位元組低於 600,000（與清單 `runtimeBytes` 不符只是警告）、拒絕符號連結。不合格的造型不可用（沒有平面備援圖），舊的已同步複本也會被移除。
+3. 在 `src/skins/registry.ts` 加一行：`{ id, name, family, kind: 'state-composite' }`（顯示名稱與配色系列由這一行提供，不覆蓋強調色）。
+4. 繪製元件是 `CompositeSprite`；狀態對照只在 `src/skins/states.ts`（`working`→`processing`、`awaiting`→`approval`、`dnd`→`paused`、`sleep`→`sleep`）。六款原有造型沒有休眠圖，休眠時顯示暫停圖，名稱與提示仍是「休眠」。
+5. 執行位置不由前端決定：`Sprite` 讀 store 中後端回報的值，`unknown` 時顯示預設造型。測試用的 `__lumaMock.setExecutionMode()` 與 `simulateFallback()` 只存在於假後端。
+6. 驗證：`npm run test:layered`（含 WebP 的負面測試）與 `node tests-ui/capture.cjs <網址> finley`。
 
 ### 調整浮動視窗或輪盤的尺寸
 

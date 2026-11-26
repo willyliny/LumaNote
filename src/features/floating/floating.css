@@ -284,3 +284,9 @@ html[data-backdrop='1'][data-theme='dark'] {
   left: auto;
   right: calc(var(--size-dock-w) + var(--space-3));
 }
+
+/* docked strip of a state-composite skin (no collapsed art): neutral token colours, a plain shadow, never a filter */
+.dock .csprite-strip {
+  filter: none;
+  box-shadow: var(--shadow-sm);
+}

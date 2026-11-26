@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { t } from '../../lib/strings';
 import { Icon } from '../../components/Icon';
 import { Sprite } from '../../components/Sprite';
-import { SPRITE_STATES } from '../../components/spriteState';
-import { notify } from '../../state/app-store';
+import { LEGACY_SPRITE_STATES, SPRITE_STATES } from '../../components/spriteState';
+import { COMPOSITE_MODES } from '../../skins/states';
+import { notify, useApp } from '../../state/app-store';
 import { saveAppearance, useAppearance } from '../../state/appearance-store';
 import { ALL_SKINS, DEFAULT_SKIN_ID, getSkin, isComplete } from '../../skins/registry';
 import type { Skin } from '../../skins/types';
@@ -21,6 +22,7 @@ export function AppearanceSection() {
   const selected = getSkin(selectedId);
   const active = getSkin(activeId);
   const defaultSkin = getSkin(DEFAULT_SKIN_ID);
+  const modeInfo = useApp((s) => s.executionMode);
 
   const canApply = isComplete(selected) && selectedId !== activeId && !saving;
   const canRestore = !saving && (activeId !== DEFAULT_SKIN_ID || selectedId !== DEFAULT_SKIN_ID);
@@ -92,19 +94,47 @@ export function AppearanceSection() {
               skin={s}
               current={s.id === activeId}
               selected={s.id === selectedId}
+              modeUnknown={modeInfo.loaded && modeInfo.mode === 'unknown'}
               onPick={() => s.complete && setPicked(s.id)}
             />
           ))}
         </div>
 
-        {isComplete(selected) && (
+        {isComplete(selected) && selected.kind === 'state-composite' && (
+          <div className="skinpreview" data-testid="skin-preview" data-kind="state-composite">
+            <h3>{t.skins.compositePreviewTitle(selected.name)}</h3>
+            <div className="skinpreview__grid">
+              {(['light', 'dark'] as const).map((bg) => (
+                <div key={bg} className={`skinpreview__desk skinpreview__desk--${bg}`}>
+                  {COMPOSITE_MODES.map((mode) => (
+                    <div key={mode} className="skinpreview__mode" data-mode={mode}>
+                      <h4>{t.executionMode[mode]}</h4>
+                      <ul className="skinpreview__seven">
+                        {SPRITE_STATES.map((st) => (
+                          <li key={st}>
+                            <Sprite state={st} skin={selected} mode={mode} size={56} animate={false} title={t.sprite.compositeName(selected.name, mode, st)} />
+                            <span>{t.sprite.label[st]}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  <p>{bg === 'light' ? t.skins.lightDesktop : t.skins.darkDesktop}</p>
+                </div>
+              ))}
+            </div>
+            <p className="subtle">{t.skins.previewNote}</p>
+          </div>
+        )}
+
+        {isComplete(selected) && selected.kind === 'layered-svg' && (
           <div className="skinpreview" data-testid="skin-preview">
             <h3>{t.skins.previewTitle(selected.name)}</h3>
             <div className="skinpreview__grid">
               {(['light', 'dark'] as const).map((bg) => (
                 <div key={bg} className={`skinpreview__desk skinpreview__desk--${bg}`}>
                   <ul>
-                    {SPRITE_STATES.map((st) => (
+                    {LEGACY_SPRITE_STATES.map((st) => (
                       <li key={st}>
                         <Sprite state={st} skin={selected} size={64} animate={false} title={t.sprite.label[st]} />
                         <span>{t.sprite.label[st]}</span>
@@ -136,11 +166,14 @@ function SkinCard({
   skin,
   current,
   selected,
+  modeUnknown,
   onPick,
 }: {
   skin: Skin;
   current: boolean;
   selected: boolean;
+  /** the backend reported `unknown` for where the model runs: a composite skin cannot be drawn truthfully */
+  modeUnknown: boolean;
   onPick: () => void;
 }) {
   const family = t.skins.family[skin.family];
@@ -152,13 +185,20 @@ function SkinCard({
       aria-checked={selected}
       aria-disabled={!skin.complete}
       tabIndex={selected ? 0 : -1}
-      aria-label={t.skins.cardLabel(skin.name, family, current, skin.complete, !!skin.layered)}
+      aria-label={t.skins.cardLabel(skin.name, family, current, skin.complete, !!skin.layered, skin.kind === 'state-composite')}
       className={`skin ${selected ? 'skin--on' : ''} ${skin.complete ? '' : 'skin--wait'}`}
       data-skin-id={skin.id}
       onClick={onPick}
     >
       <span className="skin__stage" aria-hidden="true">
-        {isComplete(skin) ? (
+        {isComplete(skin) && skin.kind === 'state-composite' ? (
+          // a catalogue picture of both looks (idle), not a claim about the current mode
+          <span className="skin__pair">
+            {COMPOSITE_MODES.map((mode) => (
+              <Sprite key={mode} state="idle" skin={skin} mode={mode} size={26} animate={false} title="" />
+            ))}
+          </span>
+        ) : isComplete(skin) ? (
           // only the selected card moves: a calm page, and one animated sprite at most
           <Sprite state="idle" skin={skin} size={64} animate={selected} title="" plain />
         ) : (
@@ -178,6 +218,17 @@ function SkinCard({
         {skin.layered && (
           <span className="badge badge--plain" title={t.skins.layeredTip} data-testid="badge-layered">
             {t.skins.layered}
+          </span>
+        )}
+        {skin.kind === 'state-composite' && (
+          <span className="badge badge--plain" title={t.skins.compositeTip} data-testid="badge-composite">
+            {t.skins.composite}
+          </span>
+        )}
+        {skin.kind === 'state-composite' && modeUnknown && (
+          <span className="skin__notice" role="note" data-testid="composite-unknown-notice">
+            <Icon name="alert" />
+            {t.skins.compositeUnknown}
           </span>
         )}
         {!skin.complete && (

@@ -1,0 +1,49 @@
+/*
+ * State-composite sprite (魚先生). One <img> per mode and state; the only motion is a single one-shot opacity fade of the
+ * incoming image (--cs-ms, 160 ms from the manifest). No filter, no blur, no looping animation, no canvas.
+ * Nothing in here takes pointer events: the 128 px canvas extends past the 96 px sprite box and must not
+ * enlarge the button's hit area. The sprite adds no halo/shadow: the art carries its own edge.
+ */
+.csprite {
+  position: relative;
+  display: block;
+  flex: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.csprite__canvas {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+.csprite__img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* the image is square; never cropped, never stretched */
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .csprite__img--in {
+    animation: csprite-in var(--cs-ms, 160ms) ease-out;
+  }
+}
+@keyframes csprite-in {
+  from {
+    opacity: 0;
+  }
+}
+/* docked strip of a composite skin: Finley has no collapsed art, so the strip is a neutral token-coloured bar */
+.csprite-strip {
+  display: block;
+  box-sizing: border-box;
+  border: var(--border-width) solid var(--c-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--c-surface-2);
+  pointer-events: none;
+}

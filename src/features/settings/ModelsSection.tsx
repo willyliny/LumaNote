@@ -21,19 +21,28 @@ const PURPOSES: ModelPurpose[] = ['chat', 'background_summary', 'research', 'cod
 const NEEDS: Partial<Record<ModelPurpose, CapabilityName>> = { coding: 'tool_calling', vision: 'image_input' };
 const loopback = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/;
 
-const EMPTY: ModelProfileInput = {
+/**
+ * The form's working copy. `execution_location` is null until the user picks one: a new profile has NO pre-selected
+ * value, and an existing profile whose location is `unknown` must be chosen again. It is never filled from the URL or the provider.
+ */
+type ProfileDraft = Omit<ModelProfileInput, 'execution_location'> & { execution_location: ModelProfileInput['execution_location'] | null };
+
+const EMPTY: ProfileDraft = {
   id: null,
   display_name: '',
   provider: '',
   protocol: 'openai_chat_compatible',
   base_url: 'https://',
   model_id: '',
+  execution_location: null,
   credential: null,
 };
 
+const LOCATIONS = ['local', 'cloud'] as const;
+
 export function ModelsSection() {
   const [data, setData] = useState<ModelProfileList | null>(null);
-  const [editing, setEditing] = useState<ModelProfileInput | null>(null);
+  const [editing, setEditing] = useState<ProfileDraft | null>(null);
   const [tests, setTests] = useState<Record<string, ConnectionTestResult | 'running'>>({});
 
   const load = useCallback(async () => {
@@ -129,6 +138,7 @@ export function ModelsSection() {
                   protocol: p.protocol,
                   base_url: p.base_url,
                   model_id: p.model_id,
+                  execution_location: p.execution_location === 'unknown' ? null : p.execution_location,
                   credential: null,
                 })
               }
@@ -235,6 +245,10 @@ function ProfileCard({
           <dt>{t.models.modelId}</dt>
           <dd className="mono">{p.model_id}</dd>
         </div>
+        <div>
+          <dt>{t.models.executionLocation}</dt>
+          <dd data-testid="profile-location">{p.execution_location === 'unknown' ? t.models.executionLocationUnset : t.executionMode[p.execution_location]}</dd>
+        </div>
       </dl>
       <CapabilityList p={p.capabilities} />
       <p className="subtle">
@@ -312,7 +326,7 @@ function ProfileForm({
   onCancel,
   onSaved,
 }: {
-  input: ModelProfileInput;
+  input: ProfileDraft;
   protocols: ModelProfileList['protocols'];
   existing: ModelProfile | null;
   onCancel: () => void;
@@ -320,7 +334,7 @@ function ProfileForm({
 }) {
   const [f, setF] = useState(input);
   const [busy, setBusy] = useState(false);
-  const set = <K extends keyof ModelProfileInput>(k: K, v: ModelProfileInput[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set = <K extends keyof ProfileDraft>(k: K, v: ProfileDraft[K]) => setF((x) => ({ ...x, [k]: v }));
 
   const urlChanged = !!existing && existing.base_url !== f.base_url;
   const needsCredential = urlChanged;
@@ -331,16 +345,18 @@ function ProfileForm({
     f.display_name.trim() &&
     f.provider.trim() &&
     f.model_id.trim() &&
+    f.execution_location !== null &&
     !badUrl &&
     !insecure &&
     protoOk &&
     (!needsCredential || !!f.credential);
 
   const submit = async () => {
+    if (f.execution_location === null) return;
     setBusy(true);
     try {
       await ipc.invoke('save_model_profile', {
-        profile: { ...f, credential: f.credential ? f.credential : null },
+        profile: { ...f, execution_location: f.execution_location, credential: f.credential ? f.credential : null },
       });
       onSaved();
     } catch (e) {
@@ -382,6 +398,25 @@ function ProfileForm({
           <span className="field__label">{t.models.modelId}</span>
           <input className="input mono" value={f.model_id} onChange={(e) => set('model_id', e.target.value)} />
         </label>
+        <fieldset className="field pform__wide" data-testid="location-field">
+          <legend className="field__label">{t.models.executionLocation}</legend>
+          <div className="seg" role="radiogroup" aria-label={t.models.executionLocation} aria-required="true">
+            {LOCATIONS.map((loc) => (
+              <label key={loc} className={`seg__item ${f.execution_location === loc ? 'seg__item--on' : ''}`}>
+                <input
+                  type="radio"
+                  name="execution-location"
+                  value={loc}
+                  checked={f.execution_location === loc}
+                  onChange={() => set('execution_location', loc)}
+                />
+                {t.executionMode[loc]}
+              </label>
+            ))}
+          </div>
+          <span className="field__help">{t.models.executionLocationHelp}</span>
+          {f.execution_location === null && <span className="field__error" data-testid="location-required">{t.models.executionLocationRequired}</span>}
+        </fieldset>
         <label className="field pform__wide">
           <span className="field__label">{t.models.baseUrl}</span>
           <input

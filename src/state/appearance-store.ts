@@ -21,6 +21,8 @@ import type { Appearance, ThemeChoice } from '../lib/ipc-types';
 import { DEFAULT_SKIN_ID, getSkin, isComplete } from '../skins/registry';
 import type { CompleteSkin } from '../skins/types';
 import { notify, reportError } from './app-store';
+import { preloadComposite } from '../components/compositeLoader';
+import { pickScale } from '../components/spriteRuntime';
 
 const CACHE_KEY = 'luma-skin';
 
@@ -75,7 +77,11 @@ export const appearanceStore = createStore<AppearanceState>({
 });
 export const useAppearance = <R>(select: (s: AppearanceState) => R): R => useStore(appearanceStore, select);
 
-/** The skin to render. Hook form for components. */
+/**
+ * The skin the user chose (always a complete one). Components that draw it go through <Sprite>, which also applies the
+ * execution-mode rule: a state-composite skin with an `unknown` mode is drawn with the default skin's art instead.
+ * The document family / accent below always follow the chosen skin, so that rule never flips the UI palette.
+ */
 export function useActiveSkin(): CompleteSkin {
   const id = useAppearance((s) => s.skinId);
   return resolve(id).skin;
@@ -95,10 +101,16 @@ function applySkinToDocument(skin: CompleteSkin) {
   set('--skin-glow', skin.glow ?? undefined);
 }
 
+/** a composite skin that becomes active has all 14 images (7 states x 2 modes) loaded before they are needed */
+function warmUp(skin: CompleteSkin) {
+  if (skin.kind === 'state-composite') preloadComposite(skin.composite, pickScale(128, window.devicePixelRatio || 1));
+}
+
 function commit(requested: string, theme: ThemeChoice, opts: { announceFallback?: boolean } = {}) {
   const forced = urlSkin();
   const { skin, fallback } = forced ? { skin: resolve(forced).skin, fallback: false } : resolve(requested);
   applySkinToDocument(skin);
+  warmUp(skin);
   if (!hasThemeOverride()) setThemePref(theme);
   try {
     localStorage.setItem(CACHE_KEY, skin.id);
@@ -119,6 +131,7 @@ export function startAppearance() {
   // optimistic first paint from the cache, then the authoritative value
   const skin = resolve(cachedSkin()).skin;
   applySkinToDocument(skin);
+  warmUp(skin);
   appearanceStore.set({ skinId: skin.id, requestedSkinId: skin.id });
   ipc.listen('appearance_changed', (e) => commit(e.appearance.skin_id, e.appearance.theme, { announceFallback: true }));
   void ipc

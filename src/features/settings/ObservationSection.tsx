@@ -13,6 +13,7 @@ const KINDS: Exclusion['kind'][] = ['app', 'folder', 'title_pattern'];
 
 export function ObservationSection() {
   const ob = useApp((s) => s.observation);
+  const sleeping = useApp((s) => s.sleeping);
   const [profiles, setProfiles] = useState<ModelProfile[]>([]);
   const [kind, setKind] = useState<Exclusion['kind']>('app');
   const [pattern, setPattern] = useState('');
@@ -90,6 +91,14 @@ export function ObservationSection() {
             <span className="field__help">{t.observation.dndHelp}</span>
           </div>
           <Toggle checked={policy.dnd} label={t.observation.dnd} onChange={(v) => save({ dnd: v })} />
+        </div>
+
+        <div className="setting" data-testid="sleep-setting">
+          <div className="setting__text">
+            <span className="setting__title">{t.observation.sleep}</span>
+            <span className="field__help">{t.observation.sleepHelp}</span>
+          </div>
+          <Toggle checked={sleeping} label={t.observation.sleep} onChange={(v) => void actions.setSleep(v)} />
         </div>
       </section>
 

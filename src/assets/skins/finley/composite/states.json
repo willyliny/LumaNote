@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "id": "finley",
+  "rendering": "state-composite",
+  "canvas": 384,
+  "pivot": {
+    "x": 0.5,
+    "y": 0.88
+  },
+  "defaultMode": "local",
+  "defaultState": "idle",
+  "maxMountedLayers": 2,
+  "transitionMs": 160,
+  "modes": {
+    "local": {
+      "label": "地端",
+      "runtimeBytes": 300060,
+      "states": {
+        "idle": {
+          "label": "待命",
+          "src": "local/idle@1x.webp",
+          "src2x": "local/idle@2x.webp",
+          "png": "local/idle@2x.png",
+          "motion": "none"
+        },
+        "listening": {
+          "label": "聆聽",
+          "src": "local/listening@1x.webp",
+          "src2x": "local/listening@2x.webp",
+          "png": "local/listening@2x.png",
+          "motion": "none"
+        },
+        "processing": {
+          "label": "處理中",
+          "src": "local/processing@1x.webp",
+          "src2x": "local/processing@2x.webp",
+          "png": "local/processing@2x.png",
+          "motion": "none"
+        },
+        "approval": {
+          "label": "等待確認",
+          "src": "local/approval@1x.webp",
+          "src2x": "local/approval@2x.webp",
+          "png": "local/approval@2x.png",
+          "motion": "none"
+        },
+        "suggestion": {
+          "label": "有建議",
+          "src": "local/suggestion@1x.webp",
+          "src2x": "local/suggestion@2x.webp",
+          "png": "local/suggestion@2x.png",
+          "motion": "none"
+        },
+        "paused": {
+          "label": "勿擾／暫停",
+          "src": "local/paused@1x.webp",
+          "src2x": "local/paused@2x.webp",
+          "png": "local/paused@2x.png",
+          "motion": "none"
+        },
+        "sleep": {
+          "label": "休眠",
+          "src": "local/sleep@1x.webp",
+          "src2x": "local/sleep@2x.webp",
+          "png": "local/sleep@2x.png",
+          "motion": "none"
+        }
+      }
+    },
+    "cloud": {
+      "label": "雲端",
+      "runtimeBytes": 289036,
+      "states": {
+        "idle": {
+          "label": "待命",
+          "src": "cloud/idle@1x.webp",
+          "src2x": "cloud/idle@2x.webp",
+          "png": "cloud/idle@2x.png",
+          "motion": "none"
+        },
+        "listening": {
+          "label": "聆聽",
+          "src": "cloud/listening@1x.webp",
+          "src2x": "cloud/listening@2x.webp",
+          "png": "cloud/listening@2x.png",
+          "motion": "none"
+        },
+        "processing": {
+          "label": "處理中",
+          "src": "cloud/processing@1x.webp",
+          "src2x": "cloud/processing@2x.webp",
+          "png": "cloud/processing@2x.png",
+          "motion": "none"
+        },
+        "approval": {
+          "label": "等待確認",
+          "src": "cloud/approval@1x.webp",
+          "src2x": "cloud/approval@2x.webp",
+          "png": "cloud/approval@2x.png",
+          "motion": "none"
+        },
+        "suggestion": {
+          "label": "有建議",
+          "src": "cloud/suggestion@1x.webp",
+          "src2x": "cloud/suggestion@2x.webp",
+          "png": "cloud/suggestion@2x.png",
+          "motion": "none"
+        },
+        "paused": {
+          "label": "勿擾／暫停",
+          "src": "cloud/paused@1x.webp",
+          "src2x": "cloud/paused@2x.webp",
+          "png": "cloud/paused@2x.png",
+          "motion": "none"
+        },
+        "sleep": {
+          "label": "休眠",
+          "src": "cloud/sleep@1x.webp",
+          "src2x": "cloud/sleep@2x.webp",
+          "png": "cloud/sleep@2x.png",
+          "motion": "none"
+        }
+      }
+    }
+  }
+}
